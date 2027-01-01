@@ -1,0 +1,7 @@
+ollama serve
+
+cd C:\Models\IntelligentVisualAssistant
+
+.venv\Scripts\activate
+
+python test_vlm.py
