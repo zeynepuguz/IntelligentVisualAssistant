@@ -8,13 +8,14 @@ from fastapi import (
 )
 
 from app.services.vlm_service import vlm_service
+from app.utils.image_processor import image_processor
 from app.schemas.response import VLMResponse
 
 
 app = FastAPI(
     title="Intelligent Visual Assistant",
     description="VLM-powered image analysis API",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 
@@ -32,29 +33,28 @@ def analyze_image(
     prompt: str = Form(...)
 ):
 
-    allowed_types = {
+    if image.content_type not in {
         "image/jpeg",
         "image/png",
         "image/webp"
-    }
-
-    if image.content_type not in allowed_types:
+    }:
         raise HTTPException(
             status_code=400,
             detail="Unsupported image format"
         )
 
     try:
+        # 1. Dosyayı oku
         image_data = image.file.read()
 
-        if not image_data:
-            raise HTTPException(
-                status_code=400,
-                detail="Empty image file"
-            )
+        # 2. Görseli işle
+        processed_image = image_processor.process(
+            image_data
+        )
 
+        # 3. VLM'e gönder
         answer = vlm_service.analyze_image(
-            image_data=image_data,
+            image_data=processed_image,
             prompt=prompt
         )
 
@@ -65,8 +65,11 @@ def analyze_image(
             model="moondream"
         )
 
-    except HTTPException:
-        raise
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
 
     except Exception as e:
         raise HTTPException(
